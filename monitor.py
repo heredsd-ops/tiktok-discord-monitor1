@@ -153,6 +153,7 @@ async def main():
         raise RuntimeError("No TikTok usernames found.")
 
     print(f"Monitoring {len(creators)} creators.")
+    print(f"RSSHUB CONFIG: {RSSHUB}")
 
     state = load_state()
 
