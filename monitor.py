@@ -25,7 +25,11 @@ def send_discord(message):
         },
         timeout=20
     )
-    response.raise_for_status()
+
+    if not 200 <= response.status_code < 300:
+        raise RuntimeError(
+            f"Discord webhook failed: HTTP {response.status_code}"
+        )
 
 def load_creators():
     users = []
