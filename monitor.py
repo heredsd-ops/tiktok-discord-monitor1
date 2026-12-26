@@ -11,7 +11,7 @@ from TikTokLive import TikTokLiveClient
 WEBHOOK = os.environ.get("DISCORD_WEBHOOK_URL")
 CREATORS_FILE = Path("creators.txt")
 STATE_FILE = Path("state.json")
-RSSHUB = "https://rsshub.app/tiktok/user/@{}"
+RSSHUB = "https://rsshub.rss3.workers.dev/tiktok/user/@{}"
 
 
 def send_discord(message):
