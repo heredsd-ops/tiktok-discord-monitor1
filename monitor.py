@@ -13,8 +13,6 @@ CREATORS_FILE = Path("creators.txt")
 STATE_FILE = Path("state.json")
 RSSHUB = "https://rsshub.app/tiktok/user/@{}"
 
-if not WEBHOOK:
-    raise RuntimeError("Discord webhook secret is missing.")
 
 def send_discord(message):
     response = requests.post(
@@ -31,18 +29,25 @@ def send_discord(message):
             f"Discord webhook failed: HTTP {response.status_code}"
         )
 
+
 def load_creators():
     users = []
+
     for line in CREATORS_FILE.read_text(encoding="utf-8").splitlines():
         name = line.strip().lstrip("@")
+
         if name and not name.startswith("#"):
             users.append(name.lower())
+
     return list(dict.fromkeys(users))
+
 
 def load_state():
     if STATE_FILE.exists():
         return json.loads(STATE_FILE.read_text(encoding="utf-8"))
+
     return {"live": {}, "videos": {}}
+
 
 def save_state(state):
     STATE_FILE.write_text(
@@ -50,10 +55,15 @@ def save_state(state):
         encoding="utf-8"
     )
 
-async def check_live(client, username, state):
+
+async def check_live(username, state):
     try:
+        client = TikTokLiveClient(unique_id="@" + username)
+
+        print(f"Checking LIVE: @{username}")
+
         is_live = await asyncio.wait_for(
-            client.is_live("@" + username),
+            client.is_live(),
             timeout=30
         )
 
@@ -64,12 +74,18 @@ async def check_live(client, username, state):
                 f"🔴 **@{username} is now LIVE!**\n"
                 f"https://www.tiktok.com/@{username}/live"
             )
-            print(f"LIVE: @{username}")
+
+        print(
+            f"LIVE: @{username}"
+            if is_live
+            else f"OFFLINE: @{username}"
+        )
 
         state["live"][username] = is_live
 
     except Exception as error:
         print(f"LIVE check failed for @{username}: {error}")
+
 
 def check_videos(username, state):
     try:
@@ -78,6 +94,7 @@ def check_videos(username, state):
             headers={"User-Agent": "Mozilla/5.0"},
             timeout=30
         )
+
         response.raise_for_status()
 
         feed = feedparser.parse(response.content)
@@ -94,7 +111,6 @@ def check_videos(username, state):
 
         previous = state["videos"].get(username)
 
-        # First run: save the latest video without sending an alert.
         if previous is None:
             state["videos"][username] = latest_id
             print(f"Baseline saved for @{username}")
@@ -113,10 +129,12 @@ def check_videos(username, state):
 
             for entry in reversed(new_entries[:3]):
                 link = entry.get("link", "")
+
                 send_discord(
                     f"🎬 **@{username} uploaded a new video!**\n"
                     f"{link}"
                 )
+
                 print(f"NEW VIDEO: @{username}")
 
             state["videos"][username] = latest_id
@@ -124,7 +142,11 @@ def check_videos(username, state):
     except Exception as error:
         print(f"Video check failed for @{username}: {error}")
 
+
 async def main():
+    if not WEBHOOK:
+        raise RuntimeError("Discord webhook secret is missing.")
+
     creators = load_creators()
 
     if not creators:
@@ -133,14 +155,15 @@ async def main():
     print(f"Monitoring {len(creators)} creators.")
 
     state = load_state()
-    client = TikTokLiveClient(unique_id="@" + creators[0])
 
     for username in creators:
-        await check_live(client, username, state)
+        await check_live(username, state)
         check_videos(username, state)
 
     save_state(state)
+
     print("Monitoring cycle completed.")
+
 
 if __name__ == "__main__":
     asyncio.run(main())
